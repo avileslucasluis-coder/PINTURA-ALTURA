@@ -12,7 +12,7 @@ const BLOCK_DURATION_MS = 15 * 60 * 1000;
 function isBlocked(key: string): boolean {
   const entry = failedAttempts.get(key);
   if (!entry) return false;
-  if (entry.blockedUntil <= Date.now()) {
+  if (entry.blockedUntil > 0 && entry.blockedUntil <= Date.now()) {
     failedAttempts.delete(key);
     return false;
   }
@@ -35,8 +35,9 @@ export const authOptions: NextAuthOptions = {
         password: { label: "Contraseña", type: "password" }
       },
       async authorize(credentials, request) {
-        const forwardedFor = request?.headers?.get("x-forwarded-for");
-        const clientIp = forwardedFor?.split(",")[0]?.trim() || "unknown";
+        const headers = request?.headers;
+        const forwardedFor = typeof headers?.get === "function" ? headers.get("x-forwarded-for") : headers?.["x-forwarded-for"];
+        const clientIp = typeof forwardedFor === "string" ? forwardedFor.split(",")[0].trim() || "unknown" : "unknown";
         const attemptKey = `${clientIp}:${credentials?.username || "unknown"}`;
 
         if (isBlocked(attemptKey)) return null;
